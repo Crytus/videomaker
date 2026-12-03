@@ -5,7 +5,7 @@ import yaml
 from videomaker.config import AppConfig
 from videomaker.models import VideoScript
 from videomaker.renderer import Renderer
-from videomaker.textsplit import NO_LINE_START, split_line, split_text_lines
+from videomaker.textsplit import NO_LINE_START, split_line, split_text_lines, text_width
 
 LONG = (
     "日本では、胃の中に住み着く細菌「ヘリコバクター・ピロリ」―通称「ピロリ菌」が、"
@@ -65,9 +65,47 @@ def test_folded_yaml_spaces_removed() -> None:
 
 
 def test_english_split_at_space() -> None:
-    lines = split_line("The quick brown fox jumps over the lazy dog again and again", 25)
-    assert all(not line.startswith(" ") and len(line) <= 25 for line in lines)
-    assert " ".join(lines) == "The quick brown fox jumps over the lazy dog again and again"
+    # 半角は全角の半分の幅として数えるので、25（全角換算）なら半角50文字まで入る
+    text = "The quick brown fox jumps over the lazy dog again and again and again"
+    lines = split_line(text, 25)
+    assert len(lines) == 2
+    assert all(not line.startswith(" ") and text_width(line) <= 25 for line in lines)
+    assert " ".join(lines) == text
+
+
+def test_text_width() -> None:
+    assert text_width("八ヶ岳") == 3
+    assert text_width("Hello") == 2.5
+    assert text_width("ｱｲｳ") == 1.5  # 半角カタカナ
+    assert text_width("ＡＢ") == 2  # 全角英字
+    assert text_width("…※") == 2  # 幅が曖昧な記号は全角扱い
+    assert text_width("café") == 2  # アクセント付きラテン文字は半角扱い
+
+
+def test_english_not_split_within_width() -> None:
+    # 半角50文字（全角25文字分）は30文字の設定では分割しない
+    text = "This sentence has fifty half-width characters now."
+    assert len(text) == 50
+    assert split_text_lines(text, 30) == [text]
+
+
+def test_english_split_balanced_by_width() -> None:
+    text = (
+        "Spring has come to the mountain trail. "
+        "Birds are singing everywhere along the way."
+    )
+    lines = split_line(text, 30)
+    assert len(lines) == 2
+    # 文末の句点で区切る
+    assert lines[0].endswith("trail.")
+    assert all(text_width(line) <= 30 for line in lines)
+
+
+def test_mixed_japanese_english_width() -> None:
+    # 日本語と英語が混じった行も表示幅で数える
+    text = "八ヶ岳はYatsugatake Mountainsと呼ばれます。"
+    assert text_width(text) == 11 + 10.5  # 全角11文字＋半角21文字
+    assert split_line(text, 30) == [text]
 
 
 # ---- 字幕・見積もりへの反映 ----

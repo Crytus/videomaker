@@ -389,7 +389,7 @@ class VideoSpec(BaseModel):
     max_line_chars: Optional[int] = Field(
         None,
         ge=0,
-        description="ナレーション・字幕の1行の最大文字数（config の max_line_chars より優先。0で分割しない）",
+        description="ナレーション・字幕の1行の最大文字数（全角換算。半角は0.5文字。config の max_line_chars より優先。0で分割しない）",
     )
     teletext_max_line_chars: Optional[int] = Field(
         None, ge=0, description="テロップの1行の最大文字数。超える行は自動で折り返す（未指定・0で折り返さない）"
